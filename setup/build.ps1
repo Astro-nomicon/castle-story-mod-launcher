@@ -1,0 +1,35 @@
+$ErrorActionPreference='Stop'
+Push-Location "$PSScriptRoot\.."
+try {
+    $out=New-Item -ItemType Directory -Force dist
+    $info=Get-Content launcher.json -Raw | ConvertFrom-Json
+    $hashes=@{}
+    $resources=@()
+    foreach($name in 'core.js','ui.js','style.css'){
+        $hashes[$name]=(Get-FileHash "runtime\$name").Hash.ToLowerInvariant()
+        $resources+="/resource:runtime\$name,$name"
+    }
+    $info|Add-Member -NotePropertyName hashes -NotePropertyValue $hashes
+    [IO.File]::WriteAllText("$out\metadata.json",($info|ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
+    $resources+='/resource:dist\metadata.json,.csp.json'
+    $ver=[version]$info.version
+    "[assembly:System.Reflection.AssemblyVersion(""$ver.0"")] [assembly:System.Reflection.AssemblyProduct(""Castle Story Mod Launcher"")] [assembly:System.Reflection.AssemblyTitle(""Castle Story Mod Launcher Setup"")]"|Set-Content dist\Version.cs -Encoding ASCII
+    Add-Type -AssemblyName System.Drawing
+    $bmp=[Drawing.Bitmap]::new(64,64)
+    $canvas=[Drawing.Graphics]::FromImage($bmp)
+    $canvas.Clear([Drawing.Color]::FromArgb(21,37,48))
+    $gold=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,199,26))
+    $canvas.FillRectangle($gold,11,23,42,29)
+    foreach($x in 11,27,43){$canvas.FillRectangle($gold,$x,12,10,12)}
+    $brush=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(21,37,48))
+    $canvas.FillEllipse($brush,25,32,14,14)
+    $canvas.FillRectangle($brush,25,39,14,14)
+    $icon=[Drawing.Icon]::FromHandle($bmp.GetHicon())
+    $stream=[IO.File]::Create("$out\Setup.ico")
+    try{$icon.Save($stream)}finally{$stream.Dispose();$icon.Dispose();$canvas.Dispose();$gold.Dispose();$brush.Dispose();$bmp.Dispose()}
+    $argsCsc=@('/nologo','/codepage:65001','/optimize+','/target:winexe','/win32icon:dist\Setup.ico','/win32manifest:setup\app.manifest','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')+$resources+@('setup\Installer.cs','setup\Window.cs','dist\Version.cs')
+    $compiler="$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+    & $compiler /out:dist\CastleStoryModLauncherSetup.exe $argsCsc
+    if($LASTEXITCODE){throw 'Installer build failed'}
+    [IO.File]::WriteAllText("$out\Readme.txt",([IO.File]::ReadAllText("$PSScriptRoot\Readme.txt") -replace "\r?\n","\r\n"),[Text.UTF8Encoding]::new($true))
+} finally { Pop-Location }
