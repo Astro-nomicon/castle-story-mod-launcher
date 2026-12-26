@@ -31,5 +31,9 @@ try {
     $compiler="$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe"
     & $compiler /out:dist\CastleStoryModLauncherSetup.exe $argsCsc
     if($LASTEXITCODE){throw 'Installer build failed'}
-    [IO.File]::WriteAllText("$out\Readme.txt",([IO.File]::ReadAllText("$PSScriptRoot\Readme.txt") -replace "\r?\n","\r\n"),[Text.UTF8Encoding]::new($true))
+    [IO.File]::WriteAllText("$out\Readme.txt",([IO.File]::ReadAllText("$PSScriptRoot\Readme.txt") -replace "\r?\n",[Environment]::NewLine),[Text.UTF8Encoding]::new($true))
+    $guide=[IO.File]::ReadAllText("$out\Readme.txt")
+    if($guide.Contains('\r\n') -or !$guide.Contains([Environment]::NewLine + [Environment]::NewLine)){
+        throw 'Readme.txt must contain real paragraph breaks'
+    }
 } finally { Pop-Location }
