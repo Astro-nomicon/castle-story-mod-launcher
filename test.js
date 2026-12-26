@@ -57,3 +57,17 @@ async function test(){
   console.log('PASS signatures, paths, lifecycle, local changes, self-update')
 }
 test().finally(()=>fs.rmSync(dir,{recursive:true,force:true}))
+const i18n=require('./runtime/core')
+for(const [locale,expected] of Object.entries({'ru-RU':'ru','FR_ca':'fr','de-AT':'de','es-MX':'es','en-GB':'en','ja-JP':'en','':'en'})){
+  assert.equal(i18n.setLanguage(locale),expected)
+  for(const row of Object.values(i18n.messages)){
+    assert.equal(row.length,i18n.languages.length)
+    assert(row.every(value=>value && value.includes('{0}')===row[0].includes('{0}')))
+  }
+  assert(i18n.t('install','Foo').includes('Foo'))
+}
+for(const file of ['core.js','ui.js']){
+  const code=fs.readFileSync(path.join(__dirname,'runtime',file),'utf8')
+  for(const match of code.matchAll(/\bt\('([^']+)'/g))assert(i18n.messages[match[1]],match[1])
+}
+console.log('PASS locales and translation keys')
