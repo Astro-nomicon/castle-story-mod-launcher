@@ -1,0 +1,59 @@
+const assert=require('node:assert/strict')
+const fs=require('fs'),path=require('path'),crypto=require('crypto')
+const {store,latest,repoName,decode,newer}=require('./runtime/core')
+const dir=fs.mkdtempSync(path.resolve('test-'))
+const pair=crypto.generateKeyPairSync('rsa',{modulusLength:2048})
+const repo='author/mod'
+const b64=x=>Buffer.from(x).toString('base64')
+const v1={repo,id:'example',name:'Test',version:'1.0.0',files:{'meta.json':b64('{"__CODENAME":"example"}'),'clientside.lua':b64('print(1)')}}
+function pack(obj,keys=pair){
+  const payload=JSON.stringify(obj)
+  return JSON.stringify({payload,publicKey:keys.publicKey.export({format:'pem',type:'spki'}),signature:crypto.sign('sha256',Buffer.from(payload),keys.privateKey).toString('base64')})
+}
+function fetcher(obj,keys){
+  return async url=>url.endsWith('package.csp')?pack(obj,keys):JSON.stringify({tag_name:'v'+obj.version,assets:[{name:'package.csp',size:5000}]})
+}
+async function test(){
+  assert.equal(repoName('https://github.com/Author/mod.git'),'author/mod')
+  assert.throws(()=>repoName('https://github.com/Author/mod?x=1'))
+  assert(newer('1.10.0','1.9.9'))
+  assert.throws(()=>decode(pack(v1).replace('Test','Oops'),repo))
+  for(const name of ['../test.lua','a\\b.lua','nul.txt','C:/a.lua','a.dll','a.exe','bad.js','x/../../file.lua']){
+    assert.throws(()=>decode(pack({...v1,files:{...v1.files,[name]:b64('test')}}),repo))
+  }
+  const m=store(dir,dir),one=await latest(repo,null,fetcher(v1))
+  m.install(one)
+  assert.throws(()=>m.install(one))
+  const old=m.list()[0]
+  assert.equal(await latest(repo,old,fetcher(v1)),null)
+  m.toggle(old)
+  const off=m.list()[0]
+  assert(off.disabled)
+  const v2={...v1,version:'1.1.0',files:{...v1.files,'assets/foo.txt':b64('ok')}}
+  await assert.rejects(latest(repo,off,fetcher(v2,crypto.generateKeyPairSync('rsa',{modulusLength:2048}))))
+  const two=await latest(repo,off,fetcher(v2))
+  m.install(two,off)
+  assert(m.list()[0].disabled)
+  m.toggle(m.list()[0])
+  const file=path.join(dir,'Info/Lua/Mods/example/assets/foo.txt')
+  assert.equal(fs.readFileSync(file,'utf8'),'ok')
+  fs.writeFileSync(file,'edit')
+  assert.throws(()=>m.remove(m.list()[0]))
+  fs.writeFileSync(file,'ok')
+  m.remove(m.list()[0])
+  assert.equal(m.list().length,0)
+  assert.equal(fs.readdirSync(path.join(dir,'CastleStoryMods/backups')).length,2)
+  fs.mkdirSync(path.join(dir,"Info/Lua/Mods/example"))
+  assert.throws(()=>m.install(one))
+  const app=path.join(dir,'runtime')
+  fs.mkdirSync(app)
+  const base={...v1,id:'launcher',files:{'core.js':b64('a'),'ui.js':b64('b'),'style.css':b64('c')}}
+  const original=decode(pack(base),repo,true)
+  const meta={...original,hashes:{}}
+  fs.writeFileSync(path.join(app,'.csp.json'),JSON.stringify(meta))
+  const next=await latest(repo,meta,fetcher({...base,version:'2.0.0'}))
+  m.install(next,meta)
+  assert.equal(fs.readFileSync(path.join(app,'ui.js'),'utf8'),'b')
+  console.log('PASS signatures, paths, lifecycle, local changes, self-update')
+}
+test().finally(()=>fs.rmSync(dir,{recursive:true,force:true}))

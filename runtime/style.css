@@ -1,0 +1,32 @@
+body #fullcontent main .right-col .bottom{width:354px}
+#csp-open,body #fullcontent main .right-col button.box.csp-play{width:174px;height:96px;font:900 27px "Segoe UI",sans-serif;text-transform:uppercase;vertical-align:top;cursor:pointer;padding:0 0 12px;box-sizing:border-box}
+#csp-open{margin-right:6px;border:6px solid black;background:#ffc50a;box-shadow:inset 0 -10px #d7910b}
+#csp-open:hover{background:#ffda50}
+body #fullcontent main .right-col button.box.csp-play:after{margin-left:10px}
+#csp-panel[hidden]{display:none}
+#csp-panel{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(9,19,25,.78);display:flex;align-items:center;justify-content:center;z-index:10000;font:16px "Segoe UI",sans-serif;color:#142129;-webkit-app-region:no-drag}
+#csp-panel *{box-sizing:border-box}
+#csp-panel .sheet{background:#fffaf0;width:880px;border:5px solid #101820;box-shadow:0 10px 0 #101820}
+#csp-panel .bar,#csp-panel .line,#csp-panel form,#csp-panel .mod{display:flex;align-items:center;justify-content:space-between;padding:15px 25px;margin:0;width:100%;height:auto;position:static}
+#csp-panel .bar{background:#ffc50a;border-bottom:4px solid #101820;font-size:28px}
+#csp-panel button,#csp-repo{border:2px solid #152530;background:white;color:#152530;font:600 15px "Segoe UI",sans-serif;padding:9px 13px}
+#csp-panel button{cursor:pointer;margin-left:9px}
+#csp-panel button.gold{background:#ffc50a}
+#csp-panel button.remove{border-color:transparent;background:transparent;color:#9b3327}
+#csp-panel button:hover{background:#152530;color:white}
+#csp-panel button:disabled{opacity:.5}
+#csp-panel form{padding-bottom:0}
+#csp-repo{flex:1;-webkit-user-select:text}
+#csp-panel input[type=checkbox]{-webkit-appearance:checkbox;width:17px;height:17px;vertical-align:middle}
+#csp-list{max-height:335px;overflow:auto;background:white;border-top:2px solid #152530}
+#csp-panel .mod{border-bottom:1px solid #ddd}
+#csp-panel .mod div{flex:1;overflow-wrap:break-word;min-width:0}
+#csp-panel .mod small{display:block;color:#546976;margin-top:3px}
+#csp-panel .off strong{color:#798791}
+#csp-panel p{text-align:center;padding:25px;color:#546976}
+#csp-status{padding:14px 25px;background:#152530;color:white;min-height:48px;overflow-wrap:break-word}
+#csp-summary{background:#ffc50a;border:6px solid black;padding:18px 19px 24px;box-shadow:inset 0 -10px #875521;font:600 16px "Segoe UI",sans-serif}
+#csp-summary strong{display:block;font:900 23px "Segoe UI",sans-serif;border-bottom:2px solid #222;padding-bottom:10px;margin-bottom:12px}
+#csp-version{float:right;font-size:17px;margin-top:5px}
+#csp-note{font-weight:400;font-size:15px;margin-top:5px;overflow-wrap:break-word}
+.js-open-credits{display:none!important}
