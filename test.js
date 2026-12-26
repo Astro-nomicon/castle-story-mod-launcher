@@ -22,6 +22,26 @@ async function test(){
     assert.throws(()=>decode(pack({...v1,files:{...v1.files,[name]:b64('test')}}),repo))
   }
   const m=store(dir,dir),one=await latest(repo,null,fetcher(v1))
+  const dll={repo:'author/plugin',id:'plugin',kind:'dll',version:'1.0.0',name:'Plugin',targets:{'Extra.dll':null},files:{'Extra.dll':b64('MZ'+'a'.repeat(600))}}
+  const plugin=decode(pack(dll),dll.repo)
+  for(const name of ['../Bad.dll','a.exe','a/b.dll','con.dll','C:bad.dll']){
+    assert.throws(()=>decode(pack({...dll,targets:{[name]:null}}),dll.repo))
+  }
+  assert.throws(()=>m.install(plugin))
+  const managed=path.join(dir,'Castle Story_Data','Managed')
+  fs.mkdirSync(managed,{recursive:true})
+  const extra=path.join(managed,'Extra.dll')
+  m.install(plugin,null,true)
+  assert(fs.existsSync(extra))
+  m.toggle(m.list()[0]);assert(!fs.existsSync(extra))
+  m.toggle(m.list()[0]);assert(fs.existsSync(extra))
+  m.remove(m.list()[0]);assert(!fs.existsSync(extra))
+  await assert.rejects(latest(repo,one,fetcher({...dll,id:one.id,repo,version:'1.0.1'})))
+  const limited=async url=>{
+    if(url.endsWith('package.csp'))return pack(v1)
+    throw Object.assign(Error('limit'),{rateLimited:true})
+  }
+  assert.equal(await latest(repo,one,limited),null)
   m.install(one)
   assert.throws(()=>m.install(one))
   const old=m.list()[0]
@@ -42,7 +62,7 @@ async function test(){
   fs.writeFileSync(file,'ok')
   m.remove(m.list()[0])
   assert.equal(m.list().length,0)
-  assert.equal(fs.readdirSync(path.join(dir,'CastleStoryMods/backups')).length,2)
+  assert.equal(fs.readdirSync(path.join(dir,'CastleStoryMods/backups')).length,3)
   fs.mkdirSync(path.join(dir,"Info/Lua/Mods/example"))
   assert.throws(()=>m.install(one))
   const app=path.join(dir,'runtime')

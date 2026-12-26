@@ -2,6 +2,9 @@
 // Columns are in languages order. Keep the v1 update package at three files.
 const languages=['en','ru','fr','de','es']
 const messages={
+  dllBuild:["DLL preparation failed. Check the game version and PowerShell.","Не удалось подготовить DLL. Проверьте версию игры и PowerShell.","Échec de préparation des DLL. Vérifiez le jeu et PowerShell.","DLL-Vorbereitung fehlgeschlagen. Spielversion und PowerShell prüfen.","Error al preparar DLL. Comprueba el juego y PowerShell."],
+  dllConflict:["Incompatible or modified DLL","Несовместимая или изменённая DLL","DLL incompatible ou modifiée","Inkompatible oder geänderte DLL","DLL incompatible o modificada"],
+  dllTrust:["DLL code runs during installation and gameplay with your Windows permissions. Only approve trusted authors. Verify the key and affected files.","Код DLL запускается при установке и в игре с вашими правами Windows. Продолжайте только для доверенного автора. Проверьте ключ и список файлов.","Le code DLL s’exécute à l’installation et en jeu avec vos droits Windows. Vérifiez l’auteur, la clé et les fichiers.","DLL-Code läuft bei Installation und Spiel mit deinen Windows-Rechten. Prüfe Autor, Schlüssel und Dateien.","El código DLL se ejecuta al instalar y al jugar con tus permisos de Windows. Verifica autor, clave y archivos."],
   settings: ["Settings","Настройки","Paramètres","Einstellungen","Ajustes"],
   resolution: ["Resolution","Разрешение","Résolution","Auflösung","Resolución"],
   monitor: ["Monitor","Монитор","Écran","Monitor","Monitor"],
@@ -118,17 +121,23 @@ function decode(raw,repo,launcher){
   version(m.version)
   check(repoName(m.repo)===repoName(repo) && validId(m.id) && (m.id==='launcher')===!!launcher,t('identity'))
   check(typeof m.name==='string' && m.name.length>0 && m.name.length<=70 && !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(m.name),t('name'))
+  check(!m.kind || (!launcher && m.kind==='dll'),t('type'))
   const names=Object.keys(m.files), seen=new Set()
   check(names.length<=500,t('many'))
   for(const name of names){
     const parts=name.split('/')
     check(name.length<140 && parts.length<=8 && parts.every(p=>/^[\w-][\w.-]*$/.test(p) && !p.endsWith('.') && !reserved.test(p)) && !seen.has(name.toLowerCase()),t('path')+' • '+name)
     seen.add(name.toLowerCase())
-    check(launcher ? /^(core\.js|ui\.js|style\.css)$/.test(name) : /\.(lua|json|png|jpg|obj|txt)$/i.test(name),t('type'))
+    check(launcher ? /^(core\.js|ui\.js|style\.css)$/.test(name) : m.kind==='dll' ? (dllName(name)||name==='LICENSE-Cecil.txt') : /\.(lua|json|png|jpg|obj|txt)$/i.test(name),t('type'))
     const data=m.files[name]
     check(typeof data==='string' && Buffer.from(data,'base64').toString('base64')===data,t('data'))
   }
   if(launcher) check(names.length===3,t('missing'))
+  else if(m.kind==='dll'){
+    for(const n of validateTargets(m)){
+      check(m.targets[n]===null ? !!m.files[n] : !!m.files['Patch.dll'],t('missing'))
+    }
+  }
   else {
     check(m.files['meta.json'] && (m.files['clientside.lua'] || m.files['serverside.lua']),t('lua'))
     check(JSON.parse(Buffer.from(m.files['meta.json'],'base64').toString('utf8')).__CODENAME===m.id,t('codename'))
@@ -140,7 +149,7 @@ function download(url,max){
     const curl=join(process.env.SystemRoot,'System32','curl.exe')
     require('child_process').execFile(curl,['-q','--proto','=https','--proto-redir','=https','--fail','--silent','--show-error','--location','--max-redirs','4','--max-time','18','--connect-timeout','12','--retry','1','--retry-delay','1','--max-filesize',String(max),url],
       {windowsHide:true,maxBuffer:max,encoding:'buffer'},(err,data)=>{
-        if(err) return reject(Error(/404/.test(err.message)?t('notFound'):t('network')))
+        if(err) return reject(Object.assign(Error(/404/.test(err.message)?t('notFound'):t('network')),{rateLimited:/\b(403|429)\b/.test(err.message)}))
         resolve(data.toString('utf8'))
       })
   })
@@ -148,7 +157,15 @@ function download(url,max){
 async function latest(repo,old,fetch){
   const r=repoName(repo),get=fetch||download
   if(!old)return decode(await get('https://github.com/'+r+'/releases/latest/download/package.csp',limit),r,false)
-  const rel=JSON.parse(await get('https://api.github.com/repos/'+r+'/releases/latest',1024*1024))
+  let rel
+  try{
+    rel=JSON.parse(await get('https://api.github.com/repos/'+r+'/releases/latest',1024*1024))
+  }catch(err){
+    if(!err.rateLimited)throw err
+    const m=decode(await get('https://github.com/'+r+'/releases/latest/download/package.csp',limit),r,old.id==='launcher')
+    check(m.kind===old.kind && m.id===old.id && m.publicKey===old.publicKey,t('blocked'))
+    return newer(m.version,old.version)?m:null
+  }
   const v=String(rel.tag_name).replace(/^v/,'')
   version(v)
   if(old && !newer(v,old.version))return null
@@ -156,7 +173,7 @@ async function latest(repo,old,fetch){
   const raw=await get('https://github.com/'+r+'/releases/download/'+rel.tag_name+'/package.csp',limit)
   const m=decode(raw,r,old && old.id==='launcher')
   check(m.version===v,t('tag'))
-  if(old)check(m.id===old.id && m.publicKey===old.publicKey,t('blocked'))
+  if(old)check(m.kind===old.kind && m.id===old.id && m.publicKey===old.publicKey,t('blocked'))
   return m
 }
 function safeDir(p){
@@ -179,20 +196,128 @@ function inventory(dir){
   walk(dir)
   return hashes
 }
+// DLL packages contain compiled code. Only a confirmed install may run Patch.dll.
+// Built assemblies and original bytes stay outside Managed, even when disabled.
+function dllName(n){
+  return /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}\.dll$/.test(n) && !reserved.test(n)
+}
+function validateTargets(m){
+  const entries=m.targets
+  check(m.id!=='launcher' && entries && typeof entries==='object',t('identity'))
+  const names=Object.keys(entries)
+  check(names.length>0 && names.length<=12 && new Set(names.map(x=>x.toLowerCase())).size===names.length,t('conflict'))
+  for(const n of names){
+    check(dllName(n) && !/^(?:Patch|Mono\.Cecil)\.dll$/i.test(n),t('path'))
+    check(entries[n]===null || (typeof entries[n]==='string' && /^[a-f0-9]{64}$/.test(entries[n])),t('data'))
+  }
+  return names
+}
+function fileHash(file){
+  if(!fs.existsSync(file))return null
+  check(fs.lstatSync(file).isFile(),t('link'))
+  return fingerprint(fs.readFileSync(file))
+}
+function runBuilder(stage,managed){
+  const exe=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+  const cmd=[
+    "$ErrorActionPreference='Stop'",
+    "$pkg=$env:CSP_STAGE",
+    "if(Test-Path -LiteralPath ($pkg+'\\Mono.Cecil.dll')){Add-Type -LiteralPath ($pkg+'\\Mono.Cecil.dll')}",
+    "Add-Type -LiteralPath ($pkg+'\\Patch.dll')",
+    "[CspPatch]::Build(($pkg+'\\built'),$env:CSP_MANAGED)"
+  ].join(';')
+  require('child_process').execFileSync(exe,['-NoProfile','-NonInteractive','-WindowStyle','Hidden','-Command',cmd],
+    {windowsHide:true,timeout:60000,env:Object.assign({},process.env,{CSP_STAGE:stage,CSP_MANAGED:managed})})
+}
 function store(game,app){
   const active=safeDir(join(safeDir(join(safeDir(join(game,'Info')),'Lua')),'Mods'))
   const home=safeDir(join(game,'CastleStoryMods'))
   const disabled=safeDir(join(home,'disabled')), archive=safeDir(join(home,'backups'))
-  const location=m=>m.id==='launcher'?join(app,'runtime'):join(m.disabled?disabled:active,m.id)
+  const dllHome=safeDir(join(home,'dll'))
+  const managed=join(game,'Castle Story_Data','Managed')
+  function verifyLive(m,restoring){
+    check(fs.lstatSync(managed).isDirectory(),t('folder'))
+    for(const n of validateTargets(m)){
+      const expected=m.disabled?m.targets[n]:m.hashes['built/'+n]
+      const hash=fileHash(join(managed,n))
+      check(hash===expected || (restoring && hash===m.targets[n]),t('dllConflict')+' '+n)
+    }
+  }
+  function prepare(m,stage,old){
+    const names=validateTargets(m)
+    check(!list().some(x=>x.kind==='dll' && x.id!==m.id && !x.disabled && Object.keys(x.targets).some(n=>names.some(k=>k.toLowerCase()===n.toLowerCase()))),t('dllConflict'))
+    const built=safeDir(join(stage,'built')),original=safeDir(join(stage,'original'))
+    if(old){
+      checkOld(old);verifyLive(old)
+      check(Object.keys(old.targets).length===names.length && names.every(n=>old.targets[n]===m.targets[n]),t('dllConflict'))
+    }
+    for(const n of names){
+      const base=old?join(location(old),'original',n):join(managed,n)
+      check(fileHash(base)===m.targets[n],t('dllConflict')+' '+n)
+      if(m.targets[n]!==null)fs.writeFileSync(join(original,n),fs.readFileSync(base))
+      const source=m.targets[n]===null?join(stage,n):base
+      fs.writeFileSync(join(built,n),fs.readFileSync(source))
+    }
+    if(m.files['Patch.dll']){
+      try{runBuilder(stage,managed)}catch(err){console.error(err);throw Error(t('dllBuild'))}
+    }
+    for(const n of names){
+      const bytes=fs.readFileSync(join(built,n))
+      check(bytes.length>=512 && bytes[0]===77 && bytes[1]===90 && fileHash(join(original,n))===m.targets[n],t('data'))
+    }
+  }
+  // Roll back changes in reverse order if any rename or metadata commit fails.
+  function swap(m,from,enable,commit){
+    verifyLive(m,!enable)
+    const temp=fs.mkdtempSync(join(home,'swap-')),undo=[]
+    try{
+      for(const n of validateTargets(m)){
+        const dest=join(managed,n),saved=join(temp,n)
+        const src=join(from,enable?'built':'original',n)
+        const next=join(temp,'new-'+n)
+        const write=enable || m.targets[n]!==null
+        if(write)fs.writeFileSync(next,fs.readFileSync(src),{flag:'wx'})
+        if(fs.existsSync(dest)){
+          fs.renameSync(dest,saved)
+          undo.push(()=>fs.renameSync(saved,dest))
+        }
+        if(write){
+          fs.renameSync(next,dest)
+          undo.push(()=>fs.renameSync(dest,next))
+        }
+      }
+      commit()
+    }catch(e){
+      for(const action of undo.reverse())action()
+      throw e
+    }
+    // Original files are already preserved in the mod record or its backup.
+    try{for(const n of fs.readdirSync(temp))fs.unlinkSync(join(temp,n));fs.rmdirSync(temp)}catch(e){console.warn(e)}
+  }
+  function switchDll(m){
+    const dir=checkOld(m)
+    swap(m,dir,m.disabled,()=>{
+      const tmp=join(home,'meta-'+crypto.randomBytes(8).toString('hex'))
+      fs.writeFileSync(tmp,JSON.stringify(Object.assign({},m,{disabled:!m.disabled})),{flag:'wx'})
+      fs.renameSync(tmp,join(dir,'.csp.json'))
+    })
+  }
+  function remove(m){
+    if(m.kind!=='dll'||m.disabled)return backup(m)
+    const dir=checkOld(m)
+    swap(m,dir,false,()=>backup(m))
+  }
+  const location=m=>m.kind==='dll'?join(dllHome,m.id):m.id==='launcher'?join(app,'runtime'):join(m.disabled?disabled:active,m.id)
   function list(){
     const items=[]
-    for(const base of [active,disabled]){
+    for(const base of [active,disabled,dllHome]){
       for(const id of fs.readdirSync(base)){
         const folder=join(base,id),marker=join(folder,'.csp.json')
         if(!fs.lstatSync(folder).isDirectory() || !fs.existsSync(marker))continue
         const m=JSON.parse(read(marker))
         check(validId(id) && id!=='launcher' && id===m.id && !items.some(x=>x.id===id),t('conflict')+' • '+id)
-        items.push(Object.assign({},m,{disabled:base===disabled}))
+        check((base===dllHome)===(m.kind==='dll'),t('identity'))
+        items.push(Object.assign({},m,{disabled:base===dllHome?!!m.disabled:base===disabled}))
       }
     }
     return items
@@ -201,7 +326,7 @@ function store(game,app){
     const dir=location(m)
     check(fs.lstatSync(dir).isDirectory(),t('unreadable'))
     const current=JSON.parse(read(join(dir,'.csp.json')))
-    check(current.version===m.version && current.repo===m.repo && current.publicKey===m.publicKey,t('reload'))
+    check(!!current.disabled===(m.kind==='dll' && !!m.disabled) && current.version===m.version && current.repo===m.repo && current.publicKey===m.publicKey,t('reload'))
     const files=inventory(dir)
     check(Object.keys(files).length===Object.keys(current.hashes).length && Object.keys(files).every(k=>files[k]===current.hashes[k]),t('edited'))
     return dir
@@ -212,10 +337,11 @@ function store(game,app){
     fs.renameSync(src,dst)
     return dst
   }
-  function install(m,old){
+  function install(m,old,approved){
+    if(m.kind==='dll')check(approved===true,t('dllTrust'))
     check(validId(m.id),t('id'))
-    if(old)check(old.id===m.id && repoName(old.repo)===m.repo && old.publicKey===m.publicKey && newer(m.version,old.version),t('author'))
-    else check(m.id!=='launcher' && !fs.existsSync(join(disabled,m.id)) && !list().some(x=>x.repo===m.repo),t('exists'))
+    if(old)check(old.kind===m.kind && old.id===m.id && repoName(old.repo)===m.repo && old.publicKey===m.publicKey && newer(m.version,old.version),t('author'))
+    else check(m.id!=='launcher' && !fs.existsSync(join(disabled,m.id)) && !list().some(x=>x.repo===m.repo || x.id===m.id),t('exists'))
     const dest=location(old||m)
     check(old || !fs.existsSync(dest),t('occupied'))
     const stage=fs.mkdtempSync(join(home,'stage-'))
@@ -224,18 +350,25 @@ function store(game,app){
       for(const part of n.split('/').slice(0,-1))dir=safeDir(join(dir,part))
       fs.writeFileSync(join(stage,n),Buffer.from(m.files[n],'base64'),{flag:'wx'})
     }
+    if(m.kind==='dll')prepare(m,stage,old)
     const meta={id:m.id,name:m.name,version:m.version,repo:m.repo,publicKey:m.publicKey,hashes:inventory(stage)}
+    if(m.kind==='dll')Object.assign(meta,{kind:'dll',targets:m.targets,disabled:!!(old&&old.disabled)})
     fs.writeFileSync(join(stage,'.csp.json'),JSON.stringify(meta))
-    const previous=old && backup(old)
-    try{fs.renameSync(stage,dest)}
-    catch(e){if(previous)fs.renameSync(previous,dest);throw e}
+    function commit(){
+      const previous=old && backup(old)
+      try{fs.renameSync(stage,dest)}
+      catch(e){if(previous)fs.renameSync(previous,dest);throw e}
+    }
+    if(m.kind==='dll' && !meta.disabled)swap(old||Object.assign({},meta,{disabled:true}),stage,true,commit)
+    else commit()
   }
   function toggle(m){
+    if(m.kind==='dll')return switchDll(m)
     check(m.id!=='launcher',t('unavailable'))
     const other=location({id:m.id,disabled:!m.disabled})
     check(!fs.existsSync(other),t('taken'))
     fs.renameSync(checkOld(m),other)
   }
-  return {list,install,toggle,remove:backup}
+  return {list,install,toggle,remove}
 }
 module.exports={setLanguage,t,languages,messages,store,latest,repoName,decode,fingerprint,newer,inventory}

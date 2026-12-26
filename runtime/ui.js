@@ -34,7 +34,7 @@ const popup=document.createElement('section')
 popup.id='csp-panel'
 popup.hidden=true
 popup.innerHTML=`<div class="sheet"><header class="bar"><strong>${t('heading')}</strong><button id="csp-close">${t('close')} ×</button></header>
- <form id="csp-add"><input id="csp-repo" placeholder="${t('repo')}" spellcheck="false" required><button class="gold">${t('add')}</button><button type="button" id="csp-example">${t('example')}</button></form>
+ <form id="csp-add"><input id="csp-repo" placeholder="${t('repo')}" spellcheck="false" required><button class="gold">${t('add')}</button><button type="button" id="csp-plus">Castle Story Plus</button><button type="button" id="csp-example">${t('example')}</button></form>
  <div class="line"><label><input id="csp-auto" type="checkbox"> ${t('auto')}</label><button id="csp-check">${t('check')}</button></div>
  <div id="csp-list"></div><div id="csp-status" role="status"></div></div>`
 document.body.appendChild(popup)
@@ -68,7 +68,7 @@ function render(){
     row.className='mod'+(m.disabled?' off':'')
     const info=document.createElement('div')
     const title=document.createElement('strong'),sub=document.createElement('small')
-    title.textContent=m.name+'  ·  '+m.version
+    title.textContent=(m.kind==='dll'?'[DLL] ':'')+m.name+'  ·  '+m.version
     sub.textContent=(errors.get(m.id)||m.repo)+(m.disabled?'  •  '+t('off'):'')
     info.appendChild(title);info.appendChild(sub);row.appendChild(info)
     const update=pending.get(m.id)
@@ -92,9 +92,16 @@ function render(){
   el('check').disabled=busy||checking
   el('add').querySelector('button').disabled=busy
 }
+function approve(mod){
+  const dll=mod.kind==='dll'
+  if(mod.repo==='astro-nomicon/castle-story-plus' && core.fingerprint(mod.publicKey)!=='f42f5fddf3e19b3985d178c2b41eb9ee23a6636e6375b764e4a220aabe1b354f')throw Error(t('blocked'))
+  const files=dll?'\n'+Object.keys(mod.targets).join('\n'):''
+  return window.confirm(t('install',mod.name+' '+mod.version)+'\n'+mod.repo+'\n\n'+t(dll?'dllTrust':'trust')+files+'\nSHA-256\n'+core.fingerprint(mod.publicKey))
+}
 function apply(m,next){
+  if(next.kind==='dll' && !approve(next)){status(t('cancel'));return}
   available()
-  manager.install(next,m)
+  manager.install(next,m,true)
   pending.delete(m.id)
   if(m.id==='launcher')restart=true
   status(restart?t('restart'):t('updated',m.name))
@@ -118,7 +125,7 @@ async function scan(start){
         if(!next)continue
         if(m.id!=='launcher' && !manager.list().some(x=>x.id===m.id && x.version===m.version && x.publicKey===m.publicKey))continue
         pending.set(m.id,next)
-        if(start && auto.checked && !busy && popup.hidden && !launching){
+        if(next.kind!=='dll' && start && auto.checked && !busy && popup.hidden && !launching){
           apply(m,next);updated++
         }
       }catch(e){errors.set(m.id,e.message)}
@@ -133,13 +140,13 @@ el('add').onsubmit=e=>{
     if(manager.list().some(x=>x.repo===repo))throw Error(t('exists'))
     status(t('fetch'))
     const mod=await core.latest(repo)
-    const key=core.fingerprint(mod.publicKey)
-    if(!window.confirm(t('install',mod.name+' '+mod.version)+'\n'+mod.repo+'\n\n'+t('trust')+'\n'+key)){
+    if(!approve(mod)){
       status(t('cancel'));return
     }
-    available();manager.install(mod);el('repo').value='';status(t('installed'))
+    available();manager.install(mod,null,true);el('repo').value='';status(t('installed'))
   })
 }
+el('plus').onclick=()=>{el('repo').value='Astro-nomicon/castle-story-plus';el('repo').focus()}
 el('example').onclick=()=>{el('repo').value=example;el('repo').focus()}
 open.onclick=()=>{popup.hidden=false;render();el('repo').focus()}
 function close(){popup.hidden=true;open.focus()}
