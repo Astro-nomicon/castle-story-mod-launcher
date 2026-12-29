@@ -2,6 +2,16 @@
 // Columns are in languages order. Keep the v1 update package at three files.
 const languages=['en','ru','fr','de','es']
 const messages={
+  history:["History","История","Historique","Verlauf","Historial"],
+  historyTitle:["Release history","История обновлений","Historique des versions","Versionsverlauf","Historial de versiones"],
+  historyInstalled:["Installed version: {0}","Установлена версия {0}","Version installée : {0}","Installierte Version: {0}","Versión instalada: {0}"],
+  historyLoading:["Loading releases…","Загружаем историю…","Chargement des versions…","Versionen werden geladen…","Cargando versiones…"],
+  historyMore:["Older versions","Ещё версии","Versions précédentes","Ältere Versionen","Versiones anteriores"],
+  historyEmpty:["No stable releases yet.","Стабильных релизов пока нет.","Aucune version stable.","Keine stabilen Versionen verfügbar.","Aún no hay versiones estables."],
+  historyMissing:["The author did not provide release notes.","Автор не добавил описание этой версии.","L’auteur n’a pas décrit cette version.","Keine Beschreibung für diese Version.","El autor no añadió una descripción para esta versión."],
+  historyLimit:["GitHub request limit reached. Try again later.","Достигнут лимит запросов GitHub. Повторите позже.","Limite de requêtes GitHub atteinte. Réessayez plus tard.","GitHub-Anfragelimit erreicht. Versuche es später erneut.","Se alcanzó el límite de solicitudes de GitHub. Inténtalo más tarde."],
+  historyError:["Could not load releases from GitHub.","Не удалось загрузить историю с GitHub.","Impossible de charger les versions depuis GitHub.","Versionen konnten nicht von GitHub geladen werden.","No se pudo cargar el historial de GitHub."],
+  historyRetry:["Retry","Повторить","Réessayer","Erneut versuchen","Reintentar"],
   dllBuild:["DLL preparation failed. Check the game version and PowerShell.","Не удалось подготовить DLL. Проверьте версию игры и PowerShell.","Échec de préparation des DLL. Vérifiez le jeu et PowerShell.","DLL-Vorbereitung fehlgeschlagen. Spielversion und PowerShell prüfen.","Error al preparar DLL. Comprueba el juego y PowerShell."],
   dllConflict:["Incompatible or modified DLL","Несовместимая или изменённая DLL","DLL incompatible ou modifiée","Inkompatible oder geänderte DLL","DLL incompatible o modificada"],
   dllTrust:["During setup and play, this mod runs with your Windows permissions. Install it only if you trust the author.","При установке и во время игры мод работает с вашими правами Windows. Устанавливайте его, если доверяете автору.","À l’installation et en jeu, ce mod utilise vos droits Windows. Installez-le si vous faites confiance à son auteur.","Bei der Installation und im Spiel nutzt die Mod deine Windows-Rechte. Installiere sie nur, wenn du dem Autor vertraust.","Al instalarse y al jugar, el mod usa tus permisos de Windows. Instálalo solo si confías en el autor."],
@@ -158,6 +168,27 @@ function download(url,max){
         resolve(data.toString('utf8'))
       })
   })
+}
+// Release notes are untrusted text for display only. Never use them for installation.
+async function releaseHistory(repo,page=1,fetch){
+  const r=repoName(repo),get=fetch||download,count=15,max=4*1024*1024
+  check(Number.isSafeInteger(page) && page>0,t('data'))
+  const raw=await get('https://api.github.com/repos/'+r+'/releases?per_page='+count+'&page='+page,max)
+  check(typeof raw==='string' && Buffer.byteLength(raw)<=max,t('data'))
+  let releases
+  try{releases=JSON.parse(raw)}catch(e){throw Error(t('data'))}
+  check(Array.isArray(releases) && releases.length<=count,t('data'))
+  const text=value=>typeof value==='string'?value.replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b-\x1f\u202a-\u202e\u2066-\u2069]/g,'').trim():''
+  const items=[]
+  for(const entry of releases){
+    if(!entry || entry.draft || entry.prerelease)continue
+    const tag=text(entry.tag_name)
+    if(!tag)continue
+    const date=text(entry.published_at)
+    items.push({tag,title:text(entry.name),body:text(entry.body),date:isNaN(Date.parse(date))?'':date})
+  }
+  // An entire GitHub page can be prereleases. Count entries before filtering.
+  return {items,hasMore:releases.length===count}
 }
 async function latest(repo,old,fetch){
   const r=repoName(repo),get=fetch||download
@@ -376,4 +407,4 @@ function store(game,app){
   }
   return {list,install,toggle,remove}
 }
-module.exports={setLanguage,t,languages,messages,store,latest,repoName,decode,fingerprint,newer,inventory}
+module.exports={setLanguage,t,languages,messages,store,latest,releaseHistory,repoName,decode,fingerprint,newer,inventory}

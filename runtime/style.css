@@ -1,8 +1,9 @@
 body #fullcontent main .right-col .bottom{width:354px}
-#csp-open,body #fullcontent main .right-col button.box.csp-play{width:174px;height:96px;font:900 27px "Segoe UI",sans-serif;text-transform:uppercase;vertical-align:top;cursor:pointer;padding:0 0 12px;box-sizing:border-box}
-#csp-open{margin-right:6px;border:6px solid black;background:#ffc50a;box-shadow:inset 0 -10px #d7910b}
-#csp-open:hover{background:#ffda50}
-body #fullcontent main .right-col button.box.csp-play:after{margin-left:10px}
+#csp-logo{position:absolute;left:354px;top:39px;width:117px;height:42px;pointer-events:none}
+#csp-open,body #fullcontent main .right-col button.box.csp-play{display:block;width:100%;height:96px;font:900 32px "Segoe UI",sans-serif;text-transform:uppercase;cursor:pointer;padding:0 0 12px;box-sizing:border-box;color:black}
+#csp-open{margin-top:6px;border:6px solid black;background:white;box-shadow:inset 0 -10px #5a7882}
+#csp-open:hover{background:#e2e2e2}
+#csp-open:after,body #fullcontent main .right-col button.box.csp-play:after{content:'';display:inline-block;width:16px;height:24px;margin-left:18px;background:url('../../images/play-arrow.png') no-repeat;vertical-align:-1px}
 #csp-panel[hidden]{display:none}
 #csp-panel{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(9,19,25,.78);display:flex;align-items:center;justify-content:center;z-index:10000;font:16px "Segoe UI",sans-serif;color:#142129;-webkit-app-region:no-drag}
 #csp-panel *{box-sizing:border-box}
@@ -32,13 +33,11 @@ body #fullcontent main .right-col button.box.csp-play:after{margin-left:10px}
 .js-open-credits{display:none!important}
 #csp-summary strong{display:flex;align-items:center;justify-content:space-between;font-size:21px}
 #csp-version{margin:0 0 0 6px;font-size:15px}
-body #fullcontent main .right-col button.box.csp-play{font-size:23px}
-body #fullcontent main .right-col button.box.csp-play:after{margin-left:7px;vertical-align:middle}
 body #fullcontent main .right-col .bottom h2,body #fullcontent main .right-col .bottom label{text-transform:uppercase}
 html[lang=ru] #fullcontent main .right-col .bottom,html[lang=ru] #fullcontent header nav{font-family:"Segoe UI",sans-serif}
 html[lang=ru] #fullcontent main .right-col .bottom label{font-weight:600;font-size:14px}
-#csp-install{position:fixed;top:0!important;bottom:0;height:fit-content;width:530px;max-height:90vh;padding:0;margin:auto;background:#fffaf0;color:#152530;border:5px solid #101820;box-shadow:0 8px #101820;font:16px/1.45 "Segoe UI",sans-serif;overflow:auto;overflow-wrap:break-word}
-#csp-install::backdrop{background:rgba(9,19,25,.66)}
+#csp-install,#csp-history{position:fixed;top:0!important;bottom:0;height:fit-content;width:530px;max-height:90vh;padding:0;margin:auto;background:#fffaf0;color:#152530;border:5px solid #101820;box-shadow:0 8px #101820;font:16px/1.45 "Segoe UI",sans-serif;overflow:auto;overflow-wrap:break-word}
+#csp-install::backdrop,#csp-history::backdrop{background:rgba(9,19,25,.66)}
 #csp-install .bar span{font:bold 14px "Segoe UI",sans-serif;border:2px solid;padding:2px 8px}
 #csp-install .body{padding:20px 25px}
 #csp-name{font-size:21px}
@@ -49,3 +48,30 @@ html[lang=ru] #fullcontent main .right-col .bottom label{font-weight:600;font-si
 #csp-files{max-height:110px;overflow:auto}
 #csp-install .actions{text-align:right;padding:14px 25px;background:white;border-top:1px solid #d6d8d8}
 #csp-install button:focus{outline:2px solid #285575;outline-offset:2px}
+#csp-panel .history:before{content:'';display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:8px;border:2px solid currentColor;border-radius:50%;box-sizing:border-box;background:linear-gradient(currentColor,currentColor) 5px 2px/1px 4px no-repeat,linear-gradient(currentColor,currentColor) 5px 5px/4px 1px no-repeat}
+#csp-history{width:930px;background:white;overflow:hidden}
+#csp-history .source{display:flex;align-items:center;justify-content:space-between;padding:11px 25px;background:#152530;color:white}
+#csp-history-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:18px}
+#csp-history-installed{flex:none;color:#ffe08b;font-size:15px;margin-left:12px}
+#csp-history .columns{display:flex;height:463px;max-height:calc(90vh - 150px)}
+#csp-history .versions{width:202px;flex:none;overflow:auto;border-right:2px solid #152530;background:#f3f6f7}
+#csp-tags button{position:relative;display:block;width:100%;margin:0;padding:10px 18px;font-size:17px;text-align:left;border:0;border-bottom:1px solid #ccd5d9;overflow-wrap:break-word}
+#csp-tags button[aria-current]{background:#fff3c9;color:#152530;box-shadow:inset 6px 0 #ffc50a}
+#csp-tags button.installed:after{content:'✓';position:absolute;top:12px;right:14px;color:#08734e}
+#csp-tags button.installed:hover:not([aria-current]):after{color:white}
+#csp-tags strong{display:block;padding-right:18px}
+#csp-tags small{display:block;font:14px "Segoe UI",sans-serif;margin-top:3px;opacity:.8}
+#csp-more{margin:12px;width:calc(100% - 24px)}
+#csp-feedback:not(:empty){padding:15px 16px;font-size:15px}
+#csp-history .empty .versions{width:100%;background:white;border:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#csp-history .empty #csp-release{display:none}
+#csp-history .empty #csp-feedback{font-size:17px}
+#csp-history .empty #csp-more{margin:0;width:auto;background:#ffc50a}
+#csp-history .empty #csp-more:hover{background:#152530}
+#csp-release{flex:1;min-width:0;overflow:auto;padding:20px 28px 26px;line-height:1.55;-webkit-user-select:text;white-space:pre-wrap}
+#csp-release h2,#csp-release h3{margin:20px 0 10px;font:700 21px/1.3 "Segoe UI",sans-serif}
+#csp-release h2:first-child,#csp-release h3:first-child{margin-top:0}
+#csp-release p{margin:0 0 12px;padding:0;text-align:left;color:inherit}
+#csp-release ul{margin:0 0 12px;padding-left:22px}
+#csp-release li{margin-bottom:7px;list-style:disc}
+#csp-release code{padding:1px 4px;background:#eaf0f2;font:15px Consolas,monospace}

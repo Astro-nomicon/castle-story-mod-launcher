@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const fs=require('fs'),path=require('path'),crypto=require('crypto')
-const {store,latest,repoName,decode,newer}=require('./runtime/core')
+const {store,latest,releaseHistory,repoName,decode,newer}=require('./runtime/core')
 const dir=fs.mkdtempSync(path.resolve('test-'))
 const pair=crypto.generateKeyPairSync('rsa',{modulusLength:2048})
 const repo='author/mod'
@@ -13,7 +13,39 @@ function pack(obj,keys=pair){
 function fetcher(obj,keys){
   return async url=>url.endsWith('package.csp')?pack(obj,keys):JSON.stringify({tag_name:'v'+obj.version,assets:[{name:'package.csp',size:5000}]})
 }
+async function testHistory(){
+  const date='2026-03-01T04:05:06Z'
+  const stable={tag_name:'v2.0.0',name:' New ',body:'## Изменения\r\n- 🏰\u202e',published_at:date}
+  const page=await releaseHistory('https://github.com/Author/Mod.git',undefined,async(url,max)=>{
+    assert.equal(url,'https://api.github.com/repos/author/mod/releases?per_page=15&page=1')
+    assert.equal(max,4*1024*1024)
+    return JSON.stringify([stable,{...stable,draft:true},{...stable,prerelease:true},null,{},{
+      tag_name:'v1.0.0',name:null,body:null,published_at:'bad'
+    }])
+  })
+  assert.deepEqual(page,{items:[
+    {tag:'v2.0.0',title:'New',body:'## Изменения\n- 🏰',date},
+    {tag:'v1.0.0',title:'',body:'',date:''}
+  ],hasMore:false})
+  const hidden=Array(15).fill({...stable,prerelease:true})
+  assert.deepEqual(await releaseHistory(repo,2,async url=>{
+    assert(url.endsWith('/releases?per_page=15&page=2'))
+    return JSON.stringify(hidden)
+  }),{items:[],hasMore:true})
+  assert.deepEqual(await releaseHistory(repo,3,async()=>'[]'),{items:[],hasMore:false})
+  await assert.rejects(releaseHistory(repo,1,async()=>{throw Object.assign(Error('limit'),{rateLimited:true})}),{rateLimited:true})
+  for(const raw of ['<html>','{}','null',JSON.stringify([...hidden,stable]),' '.repeat(4*1024*1024)+'[]']){
+    await assert.rejects(releaseHistory(repo,1,async()=>raw))
+  }
+  let requests=0
+  const mock=async()=>{requests++;return '[]'}
+  await assert.rejects(releaseHistory('author/mod?other',1,mock))
+  for(const page of [0,-1,1.5,'1&token=foo'])await assert.rejects(releaseHistory(repo,page,mock))
+  assert.equal(requests,0)
+  console.log('PASS release history, pagination, missing descriptions, API limits')
+}
 async function test(){
+  await testHistory()
   assert.equal(repoName('https://github.com/Author/mod.git'),'author/mod')
   assert.throws(()=>repoName('https://github.com/Author/mod?x=1'))
   assert(newer('1.10.0','1.9.9'))

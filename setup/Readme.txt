@@ -13,10 +13,15 @@ Castle Story Mod Launcher • Windows
 3. Нажмите «Установить». Когда установка завершится,
    запустите Castle Story через Steam.
 
-Установка мода Castle Story Plus (нужен интернет)
+Моды и история обновлений (нужен интернет)
 
-Откройте «Моды» → «Castle Story Plus» → «Добавить».
-Подтвердите установку.
+Нажмите «Моды» слева под блоком «Менеджер модов».
+Для установки Castle Story Plus нажмите «Castle Story Plus» →
+«Добавить» и подтвердите установку.
+
+Чтобы узнать, что изменилось, нажмите «История» в строке
+мода или лаунчера и выберите версию слева. Галочка отмечает
+установленную версию. Просмотр истории не запускает обновление.
 
 
 Launcher setup
@@ -32,7 +37,12 @@ Launcher setup
 3. Click Install. Once setup is complete,
    start Castle Story from Steam.
 
-Installing Castle Story Plus (internet connection required)
+Mods and release history (internet connection required)
 
-Choose Mods → Castle Story Plus → Add.
-Confirm the installation.
+Click Mods below Mod manager on the left.
+To install Castle Story Plus, click Castle Story Plus → Add
+and confirm the installation.
+
+To see what changed, click History next to a mod or the launcher
+and select a version on the left. A check mark identifies the
+installed version. Viewing the history does not install updates.
