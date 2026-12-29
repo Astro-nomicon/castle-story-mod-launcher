@@ -4,7 +4,12 @@ const languages=['en','ru','fr','de','es']
 const messages={
   dllBuild:["DLL preparation failed. Check the game version and PowerShell.","Не удалось подготовить DLL. Проверьте версию игры и PowerShell.","Échec de préparation des DLL. Vérifiez le jeu et PowerShell.","DLL-Vorbereitung fehlgeschlagen. Spielversion und PowerShell prüfen.","Error al preparar DLL. Comprueba el juego y PowerShell."],
   dllConflict:["Incompatible or modified DLL","Несовместимая или изменённая DLL","DLL incompatible ou modifiée","Inkompatible oder geänderte DLL","DLL incompatible o modificada"],
-  dllTrust:["DLL code runs during installation and gameplay with your Windows permissions. Only approve trusted authors. Verify the key and affected files.","Код DLL запускается при установке и в игре с вашими правами Windows. Продолжайте только для доверенного автора. Проверьте ключ и список файлов.","Le code DLL s’exécute à l’installation et en jeu avec vos droits Windows. Vérifiez l’auteur, la clé et les fichiers.","DLL-Code läuft bei Installation und Spiel mit deinen Windows-Rechten. Prüfe Autor, Schlüssel und Dateien.","El código DLL se ejecuta al instalar y al jugar con tus permisos de Windows. Verifica autor, clave y archivos."],
+  dllTrust:["During setup and play, this mod runs with your Windows permissions. Install it only if you trust the author.","При установке и во время игры мод работает с вашими правами Windows. Устанавливайте его, если доверяете автору.","À l’installation et en jeu, ce mod utilise vos droits Windows. Installez-le si vous faites confiance à son auteur.","Bei der Installation und im Spiel nutzt die Mod deine Windows-Rechte. Installiere sie nur, wenn du dem Autor vertraust.","Al instalarse y al jugar, el mod usa tus permisos de Windows. Instálalo solo si confías en el autor."],
+  installTitle:["Install mod?","Установить мод?","Installer le mod ?","Mod installieren?","¿Instalar el mod?"],
+  installAction:["Install","Установить","Installer","Installieren","Instalar"],
+  dismiss:["Cancel","Отмена","Annuler","Abbrechen","Cancelar"],
+  moreInfo:["Details","Подробнее","Détails","Details","Detalles"],
+  keyHash:["Key fingerprint","Отпечаток ключа","Empreinte de la clé","Schlüsselfingerabdruck","Huella de la clave"],
   settings: ["Settings","Настройки","Paramètres","Einstellungen","Ajustes"],
   resolution: ["Resolution","Разрешение","Résolution","Auflösung","Resolución"],
   monitor: ["Monitor","Монитор","Écran","Monitor","Monitor"],

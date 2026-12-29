@@ -31,6 +31,13 @@ foreach($locale in 'en','de','es','fr','ru'){
     $form=[Activator]::CreateInstance($a.GetType('SetupWindow'),[Reflection.BindingFlags]'NonPublic,Instance',$null,@('',$locale),$null)
     try{
         $form.Opacity=0; $form.ShowInTaskbar=$false; $form.Show(); [Windows.Forms.Application]::DoEvents()
+        $logo=$form.Controls|Where-Object {$_ -is [Windows.Forms.PictureBox]}
+        if(!$logo.Image){throw 'Missing header icon'}
+        foreach($control in $form.Controls){
+            if($control -ne $logo -and $logo.Bounds.IntersectsWith($control.Bounds)){
+                throw "Overlapping header icon ($locale): $($control.Text)"
+            }
+        }
         if($form.AcceptButton.Enabled){throw 'Empty folder accepted'}
         $field=$form.Controls|Where-Object {$_ -is [Windows.Forms.TextBox]}
         $field.Text=$detect
@@ -39,9 +46,19 @@ foreach($locale in 'en','de','es','fr','ru'){
         Save-View $form "form-$locale"
         if($locale -eq 'ru'){
             $field.Text=$fake
+            $running=$setup.GetMethod('Running',$flags).Invoke($null,@())
             $form.AcceptButton.PerformClick()
+            if($running){
+                if((Test-Path "$app\csp") -or !($form.Controls.Text -match '^Закройте игру и лаунчер, затем')){
+                    throw 'Expected the installer to stop while the game is running'
+                }
+                Save-View $form 'blocked'
+                'PASS running-game guard. Testing file installation separately in the mock folder.'
+                if(!$install.Invoke($null,@([string]$fake))){throw 'Mock install failed'}
+            }else{
+                Save-View $form 'done'
+            }
             if(!(Test-Path "$app\csp\runtime\.csp.json")){throw 'Install failed'}
-            Save-View $form 'done'
         }
     }finally{$form.Dispose()}
 }

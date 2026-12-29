@@ -72,7 +72,7 @@ function render(){
     sub.textContent=(errors.get(m.id)||m.repo)+(m.disabled?'  •  '+t('off'):'')
     info.appendChild(title);info.appendChild(sub);row.appendChild(info)
     const update=pending.get(m.id)
-    if(update)button(row,t('update')+' → '+update.version,()=>apply(m,update),'gold')
+    if(update)button(row,t('update')+' → '+update.version,()=>apply(m,update,true),'gold')
     if(m.id!=='launcher'){
       button(row,m.disabled?t('enable'):t('disable'),()=>{available();manager.toggle(m);status(t('changed'))})
       button(row,t('remove'),()=>{
@@ -92,16 +92,46 @@ function render(){
   el('check').disabled=busy||checking
   el('add').querySelector('button').disabled=busy
 }
-function approve(mod){
-  const dll=mod.kind==='dll'
+function checkPublisher(mod){
   if(mod.repo==='astro-nomicon/castle-story-plus' && core.fingerprint(mod.publicKey)!=='f42f5fddf3e19b3985d178c2b41eb9ee23a6636e6375b764e4a220aabe1b354f')throw Error(t('blocked'))
-  const files=dll?'\n'+Object.keys(mod.targets).join('\n'):''
-  return window.confirm(t('install',mod.name+' '+mod.version)+'\n'+mod.repo+'\n\n'+t(dll?'dllTrust':'trust')+files+'\nSHA-256\n'+core.fingerprint(mod.publicKey))
 }
-function apply(m,next){
-  if(next.kind==='dll' && !approve(next)){status(t('cancel'));return}
+function approve(mod){
+  checkPublisher(mod)
+  if(mod.kind!=='dll')return window.confirm(t('install',mod.name+' '+mod.version)+'\n'+mod.repo+'\n\n'+t('trust')+'\nSHA-256\n'+core.fingerprint(mod.publicKey))
+  const dialog=document.createElement('dialog')
+  dialog.id='csp-install'
+  dialog.setAttribute('aria-labelledby','csp-question csp-name')
+  dialog.setAttribute('aria-describedby','csp-source csp-permissions')
+  dialog.innerHTML=`<div class="bar"><strong id="csp-question">${t('installTitle')}</strong><span>DLL</span></div>
+    <div class="body">
+      <strong id="csp-name"></strong><div id="csp-source"></div>
+      <div id="csp-permissions">${t('dllTrust')}</div>
+      <details><summary>${t('moreInfo')}</summary><div id="csp-files"></div>
+      <strong>${t('keyHash')} (SHA-256)</strong><div id="csp-key"></div></details>
+    </div>
+    <div class="actions"><button id="csp-back">${t('dismiss')}</button><button class="gold">${t('installAction')}</button></div>`
+  popup.appendChild(dialog)
+  el('name').textContent=mod.name+' · '+mod.version
+  el('source').textContent=mod.repo
+  el('files').textContent=Object.keys(mod.targets).join('\n')
+  el('key').textContent=core.fingerprint(mod.publicKey)
+  return new Promise(resolve=>{
+    dialog.onclose=()=>{
+      dialog.remove()
+      el('repo').focus()
+      resolve(dialog.returnValue==='install')
+    }
+    el('back').onclick=()=>dialog.close()
+    dialog.querySelector('.gold').onclick=()=>dialog.close('install')
+    dialog.showModal()
+    el('back').focus()
+  })
+}
+function apply(m,next,clicked=false){
+  // Only the explicit Update button authorizes a DLL update.
+  checkPublisher(next)
   available()
-  manager.install(next,m,true)
+  manager.install(next,m,clicked)
   pending.delete(m.id)
   if(m.id==='launcher')restart=true
   status(restart?t('restart'):t('updated',m.name))
@@ -140,7 +170,7 @@ el('add').onsubmit=e=>{
     if(manager.list().some(x=>x.repo===repo))throw Error(t('exists'))
     status(t('fetch'))
     const mod=await core.latest(repo)
-    if(!approve(mod)){
+    if(popup.hidden || !(await approve(mod))){
       status(t('cancel'));return
     }
     available();manager.install(mod,null,true);el('repo').value='';status(t('installed'))
@@ -151,7 +181,7 @@ el('example').onclick=()=>{el('repo').value=example;el('repo').focus()}
 open.onclick=()=>{popup.hidden=false;render();el('repo').focus()}
 function close(){popup.hidden=true;open.focus()}
 el('close').onclick=close
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!popup.hidden)close()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!popup.hidden&&!el('install'))close()})
 popup.onclick=e=>{if(e.target===popup)close()}
 el('check').onclick=()=>scan(false)
 play.addEventListener('click',e=>{if(busy || !popup.hidden){e.stopImmediatePropagation();if(busy)open.click()}else launching=true},true)

@@ -40,14 +40,14 @@ internal sealed class SetupWindow : Form {
         MaximizeBox=false;MinimizeBox=true;BackColor=Color.FromArgb(245,248,249);
         Icon=Icon.ExtractAssociatedIcon(typeof(SetupWindow).Assembly.Location);
         var version=Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
-        Write(new Label(),T("LAUNCHER SETUP","УСТАНОВКА ЛАУНЧЕРА","INSTALLATION DU LANCEUR","LAUNCHER-INSTALLATION","INSTALACIÓN DEL INICIADOR")+"   /   "+version,32,14,575,25,9,FontStyle.Bold,gold);
+        Write(new Label(),T("LAUNCHER SETUP","УСТАНОВКА ЛАУНЧЕРА","INSTALLATION DU LANCEUR","LAUNCHER-INSTALLATION","INSTALACIÓN DEL INICIADOR")+"   /   "+version,32,14,495,25,9,FontStyle.Bold,gold);
         Write(new Label(),Text,29,38,498,52,22,FontStyle.Bold,Color.White);
-        Controls.Add(new PictureBox { Image=Icon.ToBitmap(), Bounds=new Rectangle(542,19,66,66), SizeMode=PictureBoxSizeMode.Zoom, BackColor=ink });
-        Write(lead,T("Close Castle Story and its launcher. Check the game folder, then click Install.",
-          "Закройте игру и лаунчер. Проверьте папку Castle Story и нажмите «Установить».",
-          "Fermez le jeu et son lanceur. Vérifiez le dossier de Castle Story et cliquez sur Installer.",
-          "Schließe das Spiel und den Launcher. Prüfe den Spielordner und klicke auf Installieren.",
-          "Cierra el juego y el iniciador. Comprueba la carpeta del juego y pulsa Instalar."),32,116,582,58,11,FontStyle.Regular,ink);
+        Controls.Add(new PictureBox { Image=new Bitmap(typeof(SetupWindow),"Castle.png"), Bounds=new Rectangle(544,21,64,64), SizeMode=PictureBoxSizeMode.Zoom, BackColor=ink });
+        Write(lead,T("Close the game and launcher. Select the game folder and click Install.",
+          "Закройте игру и лаунчер. Выберите папку с игрой и нажмите «Установить».",
+          "Fermez le jeu et son lanceur. Sélectionnez le dossier du jeu et cliquez sur Installer.",
+          "Schließe das Spiel und den Launcher. Wähle den Spielordner und klicke auf Installieren.",
+          "Cierra el juego y el iniciador. Selecciona la carpeta del juego y pulsa Instalar."),32,116,582,58,11,FontStyle.Regular,ink);
         Write(caption,T("Game folder","Папка игры","Dossier du jeu","Spielordner","Carpeta del juego"),32,180,580,26,10,FontStyle.Bold,ink);
         folder.Font=new Font("Segoe UI",11);folder.Bounds=new Rectangle(35,218,436,31);
         folder.Text=detected;folder.AccessibleName=caption.Text;Controls.Add(folder);
